@@ -112,6 +112,22 @@ export default function LobiUtamaPage() {
           lencana: 'HAKIM',
         },
         {
+          tajuk: 'Hakim Padang (3+3 • Top-8)',
+          perihalan: 'Peluru, Cakera, Lembing, Lompat Jauh/Kijang — P1-P6 terbalik & Tie-Breaker WA.',
+          href: '/hakim/padang-jarak',
+          icon: Trophy,
+          warna: 'from-lime-500/20 to-slate-900 border-lime-400/40 text-lime-300',
+          lencana: 'WA TR 25',
+        },
+        {
+          tajuk: 'Lompat Tinggi & Bergalah',
+          perihalan: 'Matriks palang O/X/-, pengesan 3x gagal berturut & Auto-Countback WA TR 26.8.',
+          href: '/hakim/lompat-tinggi',
+          icon: Flame,
+          warna: 'from-fuchsia-500/20 to-slate-900 border-fuchsia-400/40 text-fuchsia-300',
+          lencana: 'WA TR 26',
+        },
+        {
           tajuk: 'Bilik Panggilan Gelang QR',
           perihalan: 'Imbas kamera gelang Tyvek, sahkan kategori umur & padanan Scan-to-Bind.',
           href: '/hakim/bilik-panggilan',
