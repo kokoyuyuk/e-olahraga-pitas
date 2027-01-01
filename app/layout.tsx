@@ -18,9 +18,9 @@ export const metadata: Metadata = {
   description:
     'Sistem pengurusan kejohanan olahraga bersepadu piawaian KOM, MSSM & MSSN Sabah (Pejabat Pendidikan Daerah Pitas).',
   icons: {
-    icon: '/icon.png',
-    shortcut: '/icon.png',
-    apple: '/apple-icon.png',
+    icon: '/logo-mssd-pitas.png?v=2',
+    shortcut: '/logo-mssd-pitas.png?v=2',
+    apple: '/logo-mssd-pitas.png?v=2',
   },
   openGraph: {
     title: 'e-Olahraga Pro • MSSD Pitas',
