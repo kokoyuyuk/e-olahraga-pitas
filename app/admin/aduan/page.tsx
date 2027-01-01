@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -330,7 +331,10 @@ export default function AdminAduanPage() {
             <div className="inline-flex items-center gap-1.5 text-red-400 text-xs font-extrabold uppercase tracking-wider">
               <ShieldAlert className="w-4 h-4" /> Pusat Kawalan SOS, Aduan, Resit & Juri Rayuan (Auto 8s)
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-white">{namaKejohanan}</h1>
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
+              <h1 className="text-lg sm:text-xl font-black text-white">{namaKejohanan}</h1>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button

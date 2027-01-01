@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useEffect, useState, Suspense } from 'react';
 import { useParams } from 'next/navigation';
@@ -173,9 +174,12 @@ function AnugerahContent() {
             <div className="inline-flex items-center gap-1.5 text-amber-400 print:text-black text-xs font-extrabold uppercase tracking-wider">
               <Trophy className="w-4 h-4" /> Keputusan Rasmi Anugerah Khas MSSM
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-white print:text-black mt-0.5">
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
+              <h1 className="text-xl sm:text-2xl font-black text-white print:text-black mt-0.5">
               {data.kejohanan.nama_kejohanan}
             </h1>
+            </div>
             <p className="text-xs text-slate-300 print:text-slate-700">
               Hierarki Rasmi: Emas Individu → Pecah Rekod → Perak → Gangsa (Acara Berpasukan dikecualikan)
             </p>

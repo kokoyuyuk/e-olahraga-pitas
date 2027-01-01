@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useEffect, Suspense } from 'react';
 import { useParams } from 'next/navigation';
@@ -125,9 +126,12 @@ function PortalSijilContent() {
             <div className="inline-flex items-center gap-1.5 text-amber-400 text-xs font-extrabold uppercase tracking-wider">
               <Award className="w-4 h-4" /> Portal Muat Turun e-Sijil Rasmi
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-white mt-0.5">
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="md" />
+              <h1 className="text-xl sm:text-2xl font-black text-white mt-0.5">
               {kejohanan?.nama_kejohanan || 'Portal e-Sijil Kejohanan'}
             </h1>
+            </div>
             <p className="text-xs text-slate-300 mt-1">
               Taip nama, No. KP, sekolah, atau no. siri untuk memuat turun sijil digital berverifikasi QR.
             </p>

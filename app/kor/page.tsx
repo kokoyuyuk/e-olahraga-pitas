@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -204,9 +205,12 @@ function PortalKorContent() {
             <div className="inline-flex items-center gap-1.5 text-cyan-400 text-xs font-extrabold uppercase tracking-wider">
               <Shield className="w-4 h-4" /> Portal Operasi Lapangan KOR & Peralatan
             </div>
-            <h1 className="text-lg font-black text-white mt-0.5">
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
+              <h1 className="text-lg font-black text-white mt-0.5">
               {namaKejohanan || 'Pasukan KOR Kejohanan'}
             </h1>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button

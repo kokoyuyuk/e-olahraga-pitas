@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -265,9 +266,12 @@ export default function LobiUtamaPage() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-wider mb-3">
             <Trophy className="w-4 h-4" /> Sistem Operasi Kejohanan Olahraga Tanpa Kertas • KOM & MSSM
           </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
+          <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="lg" />
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
             e-Olahraga <span className="text-amber-400">Pro</span>
           </h1>
+            </div>
           <p className="text-slate-300 text-sm sm:text-base max-w-3xl mt-2.5 leading-relaxed">
             Platform digital hujung-ke-hujung untuk Hari Sukan Sekolah, MSSD dan MSSN — meliputi
             pendaftaran, gelang QR, penghakiman WA, TV Screen berpenaja, pasukan KOR & stor alatan,

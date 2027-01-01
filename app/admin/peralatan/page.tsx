@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -431,9 +432,12 @@ export default function AdminPeralatanPage() {
             <div className="inline-flex items-center gap-1.5 text-amber-400 print:text-black text-xs font-extrabold uppercase tracking-wider">
               <Package className="w-4 h-4" /> Rekod Simpanan, Semakan Teknikal & Keluar-Masuk Alatan
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-white print:text-black">
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
+              <h1 className="text-lg sm:text-xl font-black text-white print:text-black">
               {namaKejohanan}
             </h1>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <button

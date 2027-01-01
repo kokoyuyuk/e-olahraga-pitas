@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -291,7 +292,10 @@ export default function PanelAdminPage() {
             <div className="inline-flex items-center gap-1.5 text-emerald-400 text-xs font-extrabold uppercase tracking-wider">
               <ShieldCheck className="w-4 h-4" /> Pusat Kawalan Urus Setia (Admin)
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-white">{namaKejohanan}</h1>
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
+              <h1 className="text-lg sm:text-xl font-black text-white">{namaKejohanan}</h1>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link

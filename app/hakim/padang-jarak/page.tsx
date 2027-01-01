@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useMemo, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -371,9 +372,12 @@ function HakimPadangJarakContent() {
               <Ruler className="w-4 h-4" /> Kad Skor Hakim Padang Jarak & Balingan (KOM / MSSM /
               MSSN Sabah)
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-white print:text-black">
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
+              <h1 className="text-lg sm:text-xl font-black text-white print:text-black">
               {namaKejohanan}
             </h1>
+            </div>
             {acaraAktif && (
               <p className="text-xs text-amber-300 print:text-black font-bold">
                 [{acaraAktif.no_acara}] {acaraAktif.nama_acara} ({acaraAktif.kategori}) —{' '}

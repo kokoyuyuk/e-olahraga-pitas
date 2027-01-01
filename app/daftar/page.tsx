@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -336,7 +337,10 @@ export default function PortalDaftarPage() {
               <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
                 [{sesi.kod_kontinjen}] {sesi.nama_kontinjen}
               </div>
+              <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
               <h1 className="text-lg font-black text-white">{sesi.nama_kejohanan}</h1>
+            </div>
             </div>
           </div>
 

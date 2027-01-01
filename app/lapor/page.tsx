@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -199,9 +200,12 @@ function LaporContent() {
             <div className="inline-flex items-center gap-1.5 text-red-400 text-xs font-extrabold uppercase tracking-wider">
               <ShieldAlert className="w-4 h-4" /> Kaunter Laporan Pantas, SOS & Bantahan WA TR 8
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-white">
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
+              <h1 className="text-lg sm:text-xl font-black text-white">
               {namaKejohanan || 'Portal Laporan Lapangan e-Olahraga Pro'}
             </h1>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Link

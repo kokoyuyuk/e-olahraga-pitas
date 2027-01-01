@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -354,9 +355,12 @@ export default function AdminSijilPage() {
             <div className="inline-flex items-center gap-1.5 text-amber-400 text-xs font-extrabold uppercase tracking-wider">
               <Award className="w-4 h-4" /> Enjin e-Sijil Pro (5 Kategori + Pengesahan QR)
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-white">
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="md" />
+              <h1 className="text-lg sm:text-xl font-black text-white">
               {kejohanan?.nama_kejohanan}
             </h1>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Link

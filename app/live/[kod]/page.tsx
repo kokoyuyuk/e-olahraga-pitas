@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useMemo, Suspense } from 'react';
 import { useParams } from 'next/navigation';
@@ -169,9 +170,12 @@ function LivePortalContent() {
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+          <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="sm" />
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
             {kejohanan.nama_kejohanan}
           </h1>
+            </div>
           <p className="text-slate-300 text-sm mt-1">
             {kejohanan.penganjur} {kejohanan.lokasi ? `• ${kejohanan.lokasi}` : ''}
           </p>

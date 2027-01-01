@@ -1,4 +1,5 @@
 'use client';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useParams } from 'next/navigation';
@@ -282,9 +283,12 @@ function SkrinBesarContent() {
               {tajukSlaid[slaid]}
             </span>
           </div>
-          <h1 className="text-2xl lg:text-3xl font-black tracking-tight mt-0.5">
+          <div className="flex flex-wrap items-center gap-3 mt-1">
+              <LogoMssdPitas saiz="md" />
+              <h1 className="text-2xl lg:text-3xl font-black tracking-tight mt-0.5">
             {kejohanan.nama_kejohanan}
           </h1>
+            </div>
         </div>
 
         <div className="flex items-center gap-4">
