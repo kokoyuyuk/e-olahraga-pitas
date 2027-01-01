@@ -1,10 +1,10 @@
 'use client';
-import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useEffect, Suspense } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Award, Search, Printer, X, Home, ShieldCheck } from 'lucide-react';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
 import TemplatSijilA4, { DataSijilPaparan } from '@/components/TemplatSijilA4';
 
 interface KejohananInfo {
@@ -69,14 +69,18 @@ function PortalSijilContent() {
             <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-700 rounded-2xl p-3 print:hidden">
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => setModWarna('jimat')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-black ${
-                    modWarna === 'jimat' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                    modWarna === 'jimat'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
                   }`}
                 >
                   Mod Cetak Putih
                 </button>
                 <button
+                  type="button"
                   onClick={() => setModWarna('eksekutif')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-black ${
                     modWarna === 'eksekutif'
@@ -89,14 +93,17 @@ function PortalSijilContent() {
               </div>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs"
                 >
                   <Printer className="w-4 h-4" /> Cetak / Simpan PDF A4
                 </button>
                 <button
+                  type="button"
                   onClick={() => setDipilih(null)}
-                  className="p-2 rounded-xl bg-slate-800 text-slate-200"
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200"
+                  aria-label="Tutup pratonton sijil"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -126,13 +133,13 @@ function PortalSijilContent() {
             <div className="inline-flex items-center gap-1.5 text-amber-400 text-xs font-extrabold uppercase tracking-wider">
               <Award className="w-4 h-4" /> Portal Muat Turun e-Sijil Rasmi
             </div>
-            <div className="flex flex-wrap items-center gap-3 mt-1">
+            <div className="flex flex-wrap items-center gap-3 mt-1.5">
               <LogoMssdPitas saiz="md" />
-              <h1 className="text-xl sm:text-2xl font-black text-white mt-0.5">
-              {kejohanan?.nama_kejohanan || 'Portal e-Sijil Kejohanan'}
-            </h1>
+              <h1 className="text-xl sm:text-2xl font-black text-white">
+                {kejohanan?.nama_kejohanan || 'Portal e-Sijil Kejohanan'}
+              </h1>
             </div>
-            <p className="text-xs text-slate-300 mt-1">
+            <p className="text-xs text-slate-300 mt-1.5">
               Taip nama, No. KP, sekolah, atau no. siri untuk memuat turun sijil digital berverifikasi QR.
             </p>
           </div>

@@ -1,4 +1,5 @@
 'use client';
+import LogoCetakRasmi from '@/components/LogoCetakRasmi';
 
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -146,9 +147,12 @@ export default function ResitBantahanA4({ resit }: { resit: DataResitBantahan })
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-amber-700">
             <Scale className="w-4 h-4" /> JAWATANKUASA PENGELOLA & JURI RAYUAN
           </div>
-          <h1 className="text-xl sm:text-2xl font-black uppercase text-[#0B1F3A] leading-tight">
+          <div className="flex flex-col items-center justify-center gap-2 mb-2">
+        <LogoCetakRasmi varian="resit" />
+        <h1 className="text-xl sm:text-2xl font-black uppercase text-[#0B1F3A] leading-tight">
             {resit.nama_kejohanan}
           </h1>
+      </div>
           <p className="text-xs text-slate-600 font-semibold">
             {resit.penganjur} {resit.lokasi ? `• ${resit.lokasi}` : ''}
           </p>
