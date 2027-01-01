@@ -26,6 +26,22 @@ async function pastikanJadualDanDemo(kod: string) {
     )
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS penghakiman_fasa_b_meta (
+      id SERIAL PRIMARY KEY,
+      kod_kejohanan TEXT NOT NULL DEFAULT 'demo-pitas',
+      kod_acara TEXT NOT NULL,
+      rekod_nilai TEXT NOT NULL DEFAULT '',
+      rekod_pemegang TEXT NOT NULL DEFAULT '',
+      bacaan_angin TEXT NOT NULL DEFAULT '',
+      nama_ketua_hakim TEXT NOT NULL DEFAULT '',
+      nama_refri TEXT NOT NULL DEFAULT '',
+      lokasi_sektor TEXT NOT NULL DEFAULT '',
+      dikemas_kini_pada TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (kod_kejohanan, kod_acara)
+    )
+  `;
+
   const kiraan = await sql`
     SELECT COUNT(*)::int AS bil
     FROM penghakiman_fasa_a_rekod
@@ -34,20 +50,17 @@ async function pastikanJadualDanDemo(kod: string) {
 
   if ((Number(kiraan[0]?.bil) || 0) === 0) {
     const contoh = [
-      // Acara 1: Balapan 100m L18 Akhir
       ['100M-L18-AKHIR', '100m Lelaki 18 (Akhir)', 'balapan', 1, 'L101', 'MOHD FARHAN RAZAK', 'SMK PITAS II', 'HADIR', 'OK', '', ''],
       ['100M-L18-AKHIR', '100m Lelaki 18 (Akhir)', 'balapan', 2, 'L102', 'DANIEL HAKIMI JUSOH', 'SMK PINGGAN-PINGGAN', 'HADIR', 'OK', '', ''],
       ['100M-L18-AKHIR', '100m Lelaki 18 (Akhir)', 'balapan', 3, 'L103', 'RYAN JOSHUA ALFRED', 'SMK KANIBONGAN', 'HADIR', 'OK', '', ''],
       ['100M-L18-AKHIR', '100m Lelaki 18 (Akhir)', 'balapan', 4, 'L104', 'AMIRUL AIMAN ZAINAL', 'SMK PITAS', 'HADIR', 'OK', '', ''],
       ['100M-L18-AKHIR', '100m Lelaki 18 (Akhir)', 'balapan', 5, 'L105', 'SYAFIQ IKHWAN HAMID', 'SMK BONGKOL', 'BELUM_LAPOR', 'OK', '', ''],
       ['100M-L18-AKHIR', '100m Lelaki 18 (Akhir)', 'balapan', 6, 'L106', 'KEVIN MARKUS LING', 'SMK TELAGA', 'DNS', 'DNS', '', ''],
-      // Acara 2: Padang Jarak (Lompat Jauh P18)
       ['LJ-P18-AKHIR', 'Lompat Jauh Perempuan 18 (Akhir)', 'padang_jarak', 1, 'P201', 'AISYAH HUMAIRA', 'SMK PINGGAN-PINGGAN', 'HADIR', 'OK', '', '4.92'],
       ['LJ-P18-AKHIR', 'Lompat Jauh Perempuan 18 (Akhir)', 'padang_jarak', 2, 'P202', 'NUR ALYA MAISARAH', 'SMK PITAS', 'HADIR', 'OK', '', '4.78'],
       ['LJ-P18-AKHIR', 'Lompat Jauh Perempuan 18 (Akhir)', 'padang_jarak', 3, 'P203', 'CLARA JESSICA PETER', 'SMK KANIBONGAN', 'HADIR', 'OK', '', ''],
       ['LJ-P18-AKHIR', 'Lompat Jauh Perempuan 18 (Akhir)', 'padang_jarak', 4, 'P204', 'SITI NURBALQIS', 'SMK PITAS II', 'BELUM_LAPOR', 'OK', '', ''],
       ['LJ-P18-AKHIR', 'Lompat Jauh Perempuan 18 (Akhir)', 'padang_jarak', 5, 'P205', 'VELMA GRACE LUKAS', 'SMK BONGKOL', 'DNS', 'DNS', '', ''],
-      // Acara 3: Lompat Tinggi L15
       ['LT-L15-AKHIR', 'Lompat Tinggi Lelaki 15 (Akhir)', 'lompat_tinggi', 1, 'L301', 'HAZIQ DANISH', 'SMK PITAS', 'HADIR', 'OK', '', '1.68'],
       ['LT-L15-AKHIR', 'Lompat Tinggi Lelaki 15 (Akhir)', 'lompat_tinggi', 2, 'L302', 'BRANDON RAYMOND', 'SMK PINGGAN-PINGGAN', 'HADIR', 'OK', '', '1.64'],
       ['LT-L15-AKHIR', 'Lompat Tinggi Lelaki 15 (Akhir)', 'lompat_tinggi', 3, 'L303', 'ARIF MUQRI', 'SMK TELAGA', 'HADIR', 'OK', '', ''],
@@ -69,6 +82,65 @@ async function pastikanJadualDanDemo(kod: string) {
       `;
     }
   }
+
+  const kiraMeta = await sql`
+    SELECT COUNT(*)::int AS bil
+    FROM penghakiman_fasa_b_meta
+    WHERE kod_kejohanan = ${kod}
+  `;
+
+  if ((Number(kiraMeta[0]?.bil) || 0) === 0) {
+    const contohMeta = [
+      ['100M-L18-AKHIR', '11.18', 'MSSD Pitas (SMK Pitas, 2024)', '+1.2', '', '', 'Balapan Utama'],
+      ['LJ-P18-AKHIR', '4.88', 'MSSD Pitas (SMK Pinggan-Pinggan, 2025)', '+1.1', '', '', 'Pit Lompat Jauh A'],
+      ['LT-L15-AKHIR', '1.70', 'MSSD Pitas (SMK Kanibongan, 2024)', '', '', '', 'Sektor Lompat Tinggi 1'],
+    ] as const;
+
+    for (const m of contohMeta) {
+      await sql`
+        INSERT INTO penghakiman_fasa_b_meta (
+          kod_kejohanan, kod_acara, rekod_nilai, rekod_pemegang,
+          bacaan_angin, nama_ketua_hakim, nama_refri, lokasi_sektor
+        ) VALUES (
+          ${kod}, ${m[0]}, ${m[1]}, ${m[2]}, ${m[3]}, ${m[4]}, ${m[5]}, ${m[6]}
+        )
+        ON CONFLICT (kod_kejohanan, kod_acara) DO NOTHING
+      `;
+    }
+  }
+}
+
+async function simpanMetaTeknikal(
+  kod: string,
+  kodAcara: string,
+  meta: Record<string, unknown> | undefined
+) {
+  if (!kodAcara || !meta) return;
+  const rekodNilai = String(meta.rekod_nilai || '').trim();
+  const rekodPemegang = String(meta.rekod_pemegang || '').trim();
+  const bacaanAngin = String(meta.bacaan_angin || '').trim();
+  const namaKetuaHakim = String(meta.nama_ketua_hakim || '').trim();
+  const namaRefri = String(meta.nama_refri || '').trim();
+  const lokasiSektor = String(meta.lokasi_sektor || '').trim();
+
+  await sql`
+    INSERT INTO penghakiman_fasa_b_meta (
+      kod_kejohanan, kod_acara, rekod_nilai, rekod_pemegang,
+      bacaan_angin, nama_ketua_hakim, nama_refri, lokasi_sektor, dikemas_kini_pada
+    ) VALUES (
+      ${kod}, ${kodAcara}, ${rekodNilai}, ${rekodPemegang},
+      ${bacaanAngin}, ${namaKetuaHakim}, ${namaRefri}, ${lokasiSektor}, NOW()
+    )
+    ON CONFLICT (kod_kejohanan, kod_acara)
+    DO UPDATE SET
+      rekod_nilai = EXCLUDED.rekod_nilai,
+      rekod_pemegang = EXCLUDED.rekod_pemegang,
+      bacaan_angin = EXCLUDED.bacaan_angin,
+      nama_ketua_hakim = EXCLUDED.nama_ketua_hakim,
+      nama_refri = EXCLUDED.nama_refri,
+      lokasi_sektor = EXCLUDED.lokasi_sektor,
+      dikemas_kini_pada = NOW()
+  `;
 }
 
 export async function GET(req: NextRequest) {
@@ -116,19 +188,44 @@ export async function GET(req: NextRequest) {
         `
       : [];
 
+    const metaRows = kodAcaraAktif
+      ? await sql`
+          SELECT
+            rekod_nilai,
+            rekod_pemegang,
+            bacaan_angin,
+            nama_ketua_hakim,
+            nama_refri,
+            lokasi_sektor
+          FROM penghakiman_fasa_b_meta
+          WHERE kod_kejohanan = ${kod} AND kod_acara = ${kodAcaraAktif}
+          LIMIT 1
+        `
+      : [];
+
+    const metaTeknikal = metaRows[0] || {
+      rekod_nilai: '',
+      rekod_pemegang: '',
+      bacaan_angin: '',
+      nama_ketua_hakim: '',
+      nama_refri: '',
+      lokasi_sektor: '',
+    };
+
     return NextResponse.json(
       {
         kod_kejohanan: kod,
         kod_acara_aktif: kodAcaraAktif,
         senarai_acara: senaraiAcara,
         peserta,
+        meta_teknikal: metaTeknikal,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (err) {
     console.error('[API GET /api/hakim/fasa-a] Ralat:', err);
     return NextResponse.json(
-      { error: 'Gagal memuatkan Start List penghakiman Fasa A.' },
+      { error: 'Gagal memuatkan data penghakiman.' },
       { status: 500 }
     );
   }
@@ -141,6 +238,18 @@ export async function POST(req: NextRequest) {
     const action = String(body.action || '');
 
     await pastikanJadualDanDemo(kod);
+
+    if (action === 'simpan_meta') {
+      const kodAcara = String(body.kod_acara || '').trim();
+      if (!kodAcara) {
+        return NextResponse.json({ error: 'Kod acara diperlukan.' }, { status: 400 });
+      }
+      await simpanMetaTeknikal(kod, kodAcara, body.meta_teknikal);
+      return NextResponse.json({
+        ok: true,
+        mesej: 'Rekod kejohanan, bacaan angin & butiran pegawai rasmi berjaya disimpan.',
+      });
+    }
 
     if (action === 'simpan_semua') {
       const senarai = Array.isArray(body.peserta) ? body.peserta : [];
@@ -173,9 +282,13 @@ export async function POST(req: NextRequest) {
         `;
       }
 
+      if (body.kod_acara && body.meta_teknikal) {
+        await simpanMetaTeknikal(kod, String(body.kod_acara), body.meta_teknikal);
+      }
+
       return NextResponse.json({
         ok: true,
-        mesej: `Berjaya menyimpan keputusan rasmi bagi ${senarai.length} atlet ke pangkalan data Neon.`,
+        mesej: `Berjaya menyimpan keputusan rasmi (${senarai.length} atlet) serta rujukan teknikal ke Neon.`,
       });
     }
 
@@ -254,7 +367,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error('[API POST /api/hakim/fasa-a] Ralat:', err);
     return NextResponse.json(
-      { error: 'Gagal memproses permintaan penghakiman Fasa A.' },
+      { error: 'Gagal memproses permintaan penghakiman.' },
       { status: 500 }
     );
   }

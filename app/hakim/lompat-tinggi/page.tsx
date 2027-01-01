@@ -1,5 +1,4 @@
 'use client';
-import LogoMssdPitas from '@/components/LogoMssdPitas';
 
 import { useState, useMemo, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -26,6 +25,10 @@ import {
   ClipboardCheck,
   Sparkles,
 } from 'lucide-react';
+import LogoMssdPitas from '@/components/LogoMssdPitas';
+import PanelStartListHakim, { PenapisStartList } from '@/components/PanelStartListHakim';
+import KawalanStatusWA from '@/components/KawalanStatusWA';
+import ModalSemakPenghakiman from '@/components/ModalSemakPenghakiman';
 import {
   InputBarisTinggi,
   cadanganKetinggianAwal,
@@ -33,6 +36,13 @@ import {
   rujukanSpesifikasiTinggi,
   susunKetinggian,
 } from '@/lib/enjinLompatTinggi';
+import {
+  ItemSemakPenghakiman,
+  StatusKehadiranCallRoom,
+  StatusKeputusanWA,
+  kesanGiliranAktifPadang,
+  semakTypoCatatan,
+} from '@/lib/penghakimanFasaA';
 
 interface AcaraTinggi {
   id: string;
@@ -54,6 +64,20 @@ interface AtletKategori {
   kategori: string;
   nama_kontinjen: string;
   kod_kontinjen: string;
+}
+
+function kunciStoranFasaA(acaraId: string, jenis: 'callroom' | 'koddq') {
+  return `eolahraga_lt_${jenis}_${acaraId}`;
+}
+
+function bacaRekodTempatan<T extends Record<string, string>>(kunci: string): T {
+  if (typeof window === 'undefined') return {} as T;
+  try {
+    const mentah = window.localStorage.getItem(kunci);
+    return mentah ? (JSON.parse(mentah) as T) : ({} as T);
+  } catch {
+    return {} as T;
+  }
 }
 
 function HakimLompatTinggiContent() {
@@ -81,6 +105,14 @@ function HakimLompatTinggiContent() {
   const [inputPalangBaru, setInputPalangBaru] = useState('');
   const [barisInput, setBarisInput] = useState<InputBarisTinggi[]>([]);
   const [atletTambahId, setAtletTambahId] = useState('');
+
+  // Keadaan Fasa A & B (Start List, Bilik Panggilan, Giliran Semasa, Kod DQ, Rekod & Semakan)
+  const [penapisStartList, setPenapisStartList] = useState<PenapisStartList>('SEMUA');
+  const [indeksGiliran, setIndeksGiliran] = useState(0);
+  const [callRoomMap, setCallRoomMap] = useState<Record<string, StatusKehadiranCallRoom>>({});
+  const [kodDqMap, setKodDqMap] = useState<Record<string, string>>({});
+  const [rekodRujukanInput, setRekodRujukanInput] = useState('');
+  const [bukaModalSemak, setBukaModalSemak] = useState(false);
 
   const [sedangProses, setSedangProses] = useState(false);
   const [notis, setNotis] = useState<{ ok: boolean; teks: string } | null>(null);
@@ -118,6 +150,7 @@ function HakimLompatTinggiContent() {
       setAcaraAktif(ac);
       setAcaraDipilihId(ac.id);
       setAtletKategori(json.atletKategori || []);
+      setRekodRujukanInput(ac.rekod_nilai ? String(ac.rekod_nilai) : '');
 
       const palangDb = Array.isArray(ac.ketinggian_json)
         ? susunKetinggian(ac.ketinggian_json as Array<string | number>)
@@ -161,6 +194,17 @@ function HakimLompatTinggiContent() {
         }
       );
 
+      // Pulihkan semakan Bilik Panggilan & kod DQ bagi acara ini
+      const simpanCall = bacaRekodTempatan<Record<string, StatusKehadiranCallRoom>>(
+        kunciStoranFasaA(ac.id, 'callroom')
+      );
+      const simpanDq = bacaRekodTempatan<Record<string, string>>(
+        kunciStoranFasaA(ac.id, 'koddq')
+      );
+      setCallRoomMap(simpanCall);
+      setKodDqMap(simpanDq);
+      setPenapisStartList('SEMUA');
+      setIndeksGiliran(0);
       setBarisInput(rows);
     },
     [kodUrl]
@@ -180,16 +224,196 @@ function HakimLompatTinggiContent() {
     }
   };
 
+  // Pembantu status Bilik Panggilan setiap atlet
+  const statusCallRoomUntuk = useCallback(
+    (
+      atletId: string,
+      statusManual: InputBarisTinggi['status_manual'],
+      matriks: Record<string, string>
+    ): StatusKehadiranCallRoom => {
+      if (statusManual === 'DNS') return 'DNS';
+      const simpan = callRoomMap[atletId];
+      if (simpan) return simpan;
+      const sudahLompat = Object.values(matriks || {}).some((v) => Boolean(v && v.trim()));
+      return sudahLompat ? 'HADIR' : 'BELUM_LAPOR';
+    },
+    [callRoomMap]
+  );
+
+  const kemaskiniCallRoom = useCallback(
+    (atletId: string, statusBaru: StatusKehadiranCallRoom) => {
+      setCallRoomMap((prev) => {
+        const baharu = { ...prev, [atletId]: statusBaru };
+        if (typeof window !== 'undefined' && acaraDipilihId) {
+          try {
+            window.localStorage.setItem(
+              kunciStoranFasaA(acaraDipilihId, 'callroom'),
+              JSON.stringify(baharu)
+            );
+          } catch {
+            // Abaikan jika storan penuh
+          }
+        }
+        return baharu;
+      });
+    },
+    [acaraDipilihId]
+  );
+
+  const kemaskiniKodDq = useCallback(
+    (atletId: string, kodDqBaru: string) => {
+      setKodDqMap((prev) => {
+        const baharu = { ...prev, [atletId]: kodDqBaru };
+        if (typeof window !== 'undefined' && acaraDipilihId) {
+          try {
+            window.localStorage.setItem(
+              kunciStoranFasaA(acaraDipilihId, 'koddq'),
+              JSON.stringify(baharu)
+            );
+          } catch {
+            // Abaikan jika storan penuh
+          }
+        }
+        return baharu;
+      });
+    },
+    [acaraDipilihId]
+  );
+
   // Kiraan masa nyata WA TR 26.2 (3x X berturut) & WA TR 26.8 (Countback 4 lapis)
   const hasilLangsung = useMemo(() => {
-    const rekodLama = acaraAktif?.rekod_nilai ? Number(acaraAktif.rekod_nilai) : null;
+    const teksRekod = rekodRujukanInput.trim().replace(',', '.');
+    const numRekod = teksRekod ? Number(teksRekod) : null;
+    const rekodLama =
+      numRekod !== null && Number.isFinite(numRekod) && numRekod > 0
+        ? numRekod
+        : acaraAktif?.rekod_nilai
+          ? Number(acaraAktif.rekod_nilai)
+          : null;
     return kiraKedudukanLompatTinggi(barisInput, ketinggianList, rekodLama);
-  }, [barisInput, ketinggianList, acaraAktif]);
+  }, [barisInput, ketinggianList, acaraAktif, rekodRujukanInput]);
+
+  const susunanAsalMap = useMemo(() => {
+    const m = new Map<string, number>();
+    barisInput.forEach((b, i) => m.set(b.atlet_id, b.susunan_asal || i + 1));
+    return m;
+  }, [barisInput]);
+
+  const hasilById = useMemo(() => {
+    const m = new Map<string, (typeof hasilLangsung)[number]>();
+    hasilLangsung.forEach((h) => m.set(h.atlet_id, h));
+    return m;
+  }, [hasilLangsung]);
 
   const adaJumpOffEmas = useMemo(
     () => hasilLangsung.some((h) => h.perlu_jump_off),
     [hasilLangsung]
   );
+
+  const namaAcaraPenuh = acaraAktif
+    ? `[${acaraAktif.no_acara}] ${acaraAktif.nama_acara} (${acaraAktif.kategori})`
+    : 'Lompat Tinggi';
+
+  // Pengiraan Giliran Semasa (Active Call) & On Deck mengikut susunan undian asal
+  const calonGiliranPadang = useMemo(() => {
+    return [...barisInput]
+      .sort((a, b) => (a.susunan_asal || 0) - (b.susunan_asal || 0))
+      .map((b) => {
+        const hasil = hasilById.get(b.atlet_id);
+        return {
+          id: b.atlet_id,
+          no_bib: b.no_bib || '-',
+          nama_atlet: b.nama_penuh,
+          kontinjen: b.kod_kontinjen || b.nama_kontinjen,
+          status_wa: b.status_manual as StatusKeputusanWA,
+          status_call_room: statusCallRoomUntuk(b.atlet_id, b.status_manual, b.matriks),
+          sudah_tersingkir: Boolean(hasil?.tersingkir),
+        };
+      });
+  }, [barisInput, hasilById, statusCallRoomUntuk]);
+
+  const giliranPadang = useMemo(
+    () => kesanGiliranAktifPadang(calonGiliranPadang, indeksGiliran),
+    [calonGiliranPadang, indeksGiliran]
+  );
+
+  // Semakan typo ketinggian + ringkasan Start List Fasa A
+  const ringkasanStartList = useMemo(() => {
+    return hasilLangsung.map((row) => {
+      const stCall = statusCallRoomUntuk(row.atlet_id, row.status_manual, row.matriks);
+      const amaran =
+        row.status_manual === 'OK' && row.terbaik !== null
+          ? semakTypoCatatan(
+              acaraAktif?.nama_acara || 'Lompat Tinggi',
+              'lompat_tinggi',
+              row.terbaik.toFixed(2)
+            )
+          : { tahap: 'ok' as const, mesej: '' };
+
+      return {
+        id: row.atlet_id,
+        status_call_room: stCall,
+        status_wa: row.status_manual as StatusKeputusanWA,
+        ada_amaran_typo: amaran.tahap !== 'ok',
+      };
+    });
+  }, [hasilLangsung, statusCallRoomUntuk, acaraAktif]);
+
+  const hasilDitapis = useMemo(() => {
+    return hasilLangsung.filter((row) => {
+      const stCall = statusCallRoomUntuk(row.atlet_id, row.status_manual, row.matriks);
+      const amaran =
+        row.status_manual === 'OK' && row.terbaik !== null
+          ? semakTypoCatatan(
+              acaraAktif?.nama_acara || 'Lompat Tinggi',
+              'lompat_tinggi',
+              row.terbaik.toFixed(2)
+            )
+          : { tahap: 'ok' as const, mesej: '' };
+
+      if (penapisStartList === 'HADIR') return stCall === 'HADIR' && row.status_manual !== 'DNS';
+      if (penapisStartList === 'BELUM_LAPOR')
+        return stCall === 'BELUM_LAPOR' && row.status_manual !== 'DNS';
+      if (penapisStartList === 'DNS') return stCall === 'DNS' || row.status_manual === 'DNS';
+      if (penapisStartList === 'AMARAN') return amaran.tahap !== 'ok';
+      return true;
+    });
+  }, [hasilLangsung, penapisStartList, statusCallRoomUntuk, acaraAktif]);
+
+  // Senarai untuk Modal Semakan Pra-Simpan sebelum "Selesai & Hantar"
+  const senaraiModalSemak: ItemSemakPenghakiman[] = useMemo(() => {
+    return hasilLangsung.map((row) => {
+      const stCall = statusCallRoomUntuk(row.atlet_id, row.status_manual, row.matriks);
+      const statusEfektif: StatusKeputusanWA =
+        row.status_manual !== 'OK'
+          ? (row.status_manual as StatusKeputusanWA)
+          : row.status_akhir === 'NM'
+            ? 'NM'
+            : 'OK';
+      const catatan = row.terbaik !== null ? `${row.terbaik.toFixed(2)}m` : '';
+      const amaran =
+        statusEfektif === 'OK' && row.terbaik !== null
+          ? semakTypoCatatan(
+              acaraAktif?.nama_acara || 'Lompat Tinggi',
+              'lompat_tinggi',
+              row.terbaik.toFixed(2)
+            )
+          : { tahap: 'ok' as const, mesej: '' };
+
+      return {
+        id: row.atlet_id,
+        lorong_atau_giliran: susunanAsalMap.get(row.atlet_id) ?? '-',
+        no_bib: row.no_bib || '-',
+        nama_atlet: row.nama_penuh,
+        kontinjen: row.nama_kontinjen,
+        catatan_paparan: catatan,
+        status_wa: statusEfektif,
+        kod_dq: kodDqMap[row.atlet_id] || '',
+        status_call_room: stCall,
+        amaran_typo: amaran,
+      };
+    });
+  }, [hasilLangsung, statusCallRoomUntuk, acaraAktif, susunanAsalMap, kodDqMap]);
 
   // Pengurusan Ketinggian Palang (+5cm / +4cm / +3cm / +2cm / +1cm / Custom)
   const tambahKenaikanPalang = (cm: number) => {
@@ -218,8 +442,11 @@ function HakimLompatTinggiContent() {
     setKetinggianList(susunKetinggian(senaraiBaru));
   };
 
-  // Tap simbol O / X / - / Padam 1 simbol pada petak atlet
+  // Tap simbol O / X / - / Padam 1 simbol pada petak atlet (auto-tanda HADIR jika lompat)
   const tekanSimbol = (atletId: string, hStr: string, simbol: 'O' | 'X' | '-' | 'BACK') => {
+    if (simbol !== 'BACK') {
+      kemaskiniCallRoom(atletId, 'HADIR');
+    }
     setBarisInput((prev) =>
       prev.map((row) => {
         if (row.atlet_id !== atletId) return row;
@@ -241,11 +468,33 @@ function HakimLompatTinggiContent() {
 
   const kemaskiniStatusManual = (
     atletId: string,
-    statusBaharu: InputBarisTinggi['status_manual']
+    statusBaharu: InputBarisTinggi['status_manual'],
+    kodDqBaru?: string
   ) => {
+    if (statusBaharu === 'DNS') {
+      kemaskiniCallRoom(atletId, 'DNS');
+    } else if (callRoomMap[atletId] === 'DNS') {
+      kemaskiniCallRoom(atletId, 'HADIR');
+    }
+    if (kodDqBaru !== undefined) {
+      kemaskiniKodDq(atletId, statusBaharu === 'DQ' ? kodDqBaru : '');
+    }
     setBarisInput((prev) =>
       prev.map((row) => (row.atlet_id === atletId ? { ...row, status_manual: statusBaharu } : row))
     );
+  };
+
+  const handleTukarCallRoom = (
+    atletId: string,
+    statusManualSemasa: InputBarisTinggi['status_manual'],
+    statusBaru: StatusKehadiranCallRoom
+  ) => {
+    kemaskiniCallRoom(atletId, statusBaru);
+    if (statusBaru === 'DNS') {
+      kemaskiniStatusManual(atletId, 'DNS', '');
+    } else if (statusManualSemasa === 'DNS') {
+      kemaskiniStatusManual(atletId, 'OK', '');
+    }
   };
 
   const handleCiptaAcaraPantas = async (kategori: string) => {
@@ -336,6 +585,7 @@ function HakimLompatTinggiContent() {
     const json = await res.json();
     setSedangProses(false);
     if (res.ok) {
+      setBukaModalSemak(false);
       setNotis({ ok: true, teks: json.mesej });
       await muatSenaraiAcara(pin);
       await muatBorangAcara(acaraDipilihId, pin);
@@ -360,9 +610,9 @@ function HakimLompatTinggiContent() {
             <div className="w-12 h-12 rounded-2xl bg-purple-500/15 border border-purple-400/40 flex items-center justify-center mx-auto mb-3">
               <TrendingUp className="w-6 h-6 text-purple-400" />
             </div>
-            <h1 className="text-xl font-black">Hakim Lompat Tinggi & Bergalah</h1>
+            <h1 className="text-xl font-black">Hakim Lompat Tinggi &amp; Bergalah</h1>
             <p className="text-xs text-slate-400 mt-1">
-              Matriks Palang O/X/- & Auto-Countback WA TR 26.8 (PIN Hakim:{' '}
+              Matriks Palang O/X/- &amp; Auto-Countback WA TR 26.8 (PIN Hakim:{' '}
               <span className="text-amber-300 font-mono">2027</span>)
             </p>
           </div>
@@ -409,27 +659,27 @@ function HakimLompatTinggiContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-20 print:bg-white print:text-black print:pb-0">
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-32 print:bg-white print:text-black print:pb-0">
       {/* HEADER */}
       <header className="bg-gradient-to-r from-slate-900 via-purple-950/60 to-slate-900 border-b border-purple-500/30 px-4 py-4 print:bg-white print:border-b-4 print:border-slate-900">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 text-purple-300 print:text-black text-xs font-extrabold uppercase tracking-wider">
-              <TrendingUp className="w-4 h-4" /> Matriks Palang Lompat Tinggi & Bergalah (KOM /
+              <TrendingUp className="w-4 h-4" /> Matriks Palang Lompat Tinggi &amp; Bergalah (KOM /
               WA TR 26.8 / MSSM)
             </div>
             <div className="flex flex-wrap items-center gap-3 mt-1">
-              <LogoMssdPitas saiz="sm" />
+              <LogoMssdPitas saiz="sm" kod={kodUrl} />
               <h1 className="text-lg sm:text-xl font-black text-white print:text-black">
-              {namaKejohanan}
-            </h1>
+                {namaKejohanan}
+              </h1>
             </div>
             {acaraAktif && (
               <p className="text-xs text-amber-300 print:text-black font-bold">
                 [{acaraAktif.no_acara}] {acaraAktif.nama_acara} ({acaraAktif.kategori}) —{' '}
                 {acaraAktif.peringkat_pusingan}
-                {acaraAktif.rekod_nilai
-                  ? ` • Rekod Semasa: ${Number(acaraAktif.rekod_nilai).toFixed(2)}m`
+                {rekodRujukanInput
+                  ? ` • Rekod Semasa: ${Number(rekodRujukanInput).toFixed(2)}m`
                   : ''}
               </p>
             )}
@@ -461,25 +711,25 @@ function HakimLompatTinggiContent() {
               onClick={() => handleSimpan(false)}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black text-xs"
             >
-              <Save className="w-4 h-4" /> Simpan
+              <Save className="w-4 h-4" /> Simpan Draf
             </button>
             <button
               type="button"
-              disabled={sedangProses || !acaraDipilihId}
-              onClick={() => handleSimpan(true)}
+              disabled={sedangProses || !acaraDipilihId || barisInput.length === 0}
+              onClick={() => setBukaModalSemak(true)}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs"
             >
-              <ShieldCheck className="w-4 h-4" /> Selesai & Hantar
+              <ShieldCheck className="w-4 h-4" /> Semak &amp; Hantar
             </button>
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 mt-5 space-y-5">
-        {/* PANEL KAWALAN ACARA & KETINGGIAN PALANG */}
+        {/* PANEL KAWALAN ACARA, KETINGGIAN PALANG & REKOD RUJUKAN */}
         <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-4 print:hidden">
           <div className="grid lg:grid-cols-12 gap-3 items-end">
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-4">
               <label className="block text-[11px] font-black text-amber-300 uppercase mb-1">
                 1. Pilih Acara Lompat Tinggi / Bergalah
               </label>
@@ -489,7 +739,7 @@ function HakimLompatTinggiContent() {
                 className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm font-bold text-white"
               >
                 {acaraList.length === 0 ? (
-                  <option value="">Belum ada acara Lompat Tinggi — klik butang Cipta Pantas →</option>
+                  <option value="">Belum ada acara Lompat Tinggi — klik butang Cipta Pantas -&gt;</option>
                 ) : (
                   acaraList.map((ac) => (
                     <option key={ac.id} value={ac.id}>
@@ -501,8 +751,23 @@ function HakimLompatTinggiContent() {
               </select>
             </div>
 
-            {/* Tambah Ketinggian Palang Pantas (+5cm / +4cm / +3cm / +2cm / +1cm) */}
-            <div className="lg:col-span-7 space-y-1.5">
+            {/* Rujukan Rekod Kejohanan Langsung (Fasa B) */}
+            <div className="lg:col-span-2">
+              <label className="block text-[11px] font-black text-amber-300 uppercase mb-1">
+                Rekod Semasa (m)
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={rekodRujukanInput}
+                onChange={(e) => setRekodRujukanInput(e.target.value)}
+                placeholder="cth: 1.78"
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-amber-500/40 font-mono text-xs sm:text-sm font-black text-amber-300 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            {/* Tambah Ketinggian Palang Pantas (+5cm / +4cm / +3cm / +2cm / +1cm / Custom) */}
+            <div className="lg:col-span-6 space-y-1.5">
               <div className="text-[11px] font-black text-purple-300 uppercase">
                 2. Naikkan Palang Pantas (WA TR 26.4) atau Tambah Ketinggian Khas
               </div>
@@ -517,7 +782,9 @@ function HakimLompatTinggiContent() {
                         ? 'bg-amber-500/15 border-amber-400/50 text-amber-300 hover:bg-amber-500/25'
                         : 'bg-purple-600/20 border-purple-400/40 text-purple-200 hover:bg-purple-600/35'
                     }`}
-                    title={cm === 1 ? 'Khusus cubaan pecah rekod / pemenang terakhir' : `Tambah ${cm}cm`}
+                    title={
+                      cm === 1 ? 'Khusus cubaan pecah rekod / pemenang terakhir' : `Tambah ${cm}cm`
+                    }
                   >
                     +{cm}cm
                   </button>
@@ -635,6 +902,22 @@ function HakimLompatTinggiContent() {
           )}
         </section>
 
+        {/* PANEL START LIST FASA A + GILIRAN SEMASA (ACTIVE CALL & ON DECK) */}
+        {hasilLangsung.length > 0 && (
+          <PanelStartListHakim
+            senarai={ringkasanStartList}
+            penapis={penapisStartList}
+            onTukarPenapis={setPenapisStartList}
+            atletSemasa={giliranPadang.semasa}
+            atletSeterusnya={giliranPadang.seterusnya}
+            onLompatGiliranSeterusnya={() =>
+              setIndeksGiliran(
+                () => (giliranPadang.indeksSebenar + 1) % Math.max(1, calonGiliranPadang.length)
+              )
+            }
+          />
+        )}
+
         {/* AMARAN SERI EMAS — JUMP-OFF / KONGSI EMAS (WA TR 26.8.4) */}
         {adaJumpOffEmas && (
           <div className="rounded-2xl bg-amber-500/20 border-2 border-amber-400 px-4 py-3.5 text-xs sm:text-sm font-bold text-amber-100 flex items-center gap-3">
@@ -673,13 +956,17 @@ function HakimLompatTinggiContent() {
                 ? 'Tiada atlet dalam borang ini lagi. Klik "Muat Semua" di atas untuk memuatkan atlet kategori ini.'
                 : 'Pilih atau cipta satu acara Lompat Tinggi di bahagian atas untuk bermula.'}
             </div>
+          ) : hasilDitapis.length === 0 ? (
+            <div className="p-10 text-center text-sm text-slate-400">
+              Tiada atlet bagi penapis Start List dipilih. Klik tab &quot;Semua&quot; di atas.
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-950 text-slate-300 print:bg-slate-200 print:text-black border-b border-slate-800 uppercase text-[10px]">
-                    <th className="py-3 px-2 text-center w-9">#</th>
-                    <th className="py-3 px-2.5 min-w-[185px]">Atlet & Kontinjen</th>
+                    <th className="py-3 px-2 text-center w-10">Gil.</th>
+                    <th className="py-3 px-2.5 min-w-[205px]">Atlet &amp; Kontinjen</th>
                     {ketinggianList.map((hStr) => (
                       <th key={hStr} className="py-2.5 px-1.5 text-center min-w-[104px]">
                         <div className="inline-flex items-center gap-1 font-mono text-xs font-black text-purple-300 print:text-black">
@@ -703,211 +990,275 @@ function HakimLompatTinggiContent() {
                       <div className="text-[9px] font-normal text-slate-400">(Akhir / Jml)</div>
                     </th>
                     <th className="py-3 px-2 text-center min-w-[56px]">Ked.</th>
-                    <th className="py-3 px-2 text-center w-24 print:hidden">Status</th>
+                    <th className="py-3 px-2 text-left min-w-[190px] print:hidden">
+                      Status WA (1-Klik)
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80 print:divide-slate-400">
-                  {hasilLangsung.map((row, idx) => (
-                    <tr
-                      key={row.atlet_id}
-                      className={`${
-                        row.kedudukan === 1
-                          ? 'bg-amber-500/10 print:bg-white'
-                          : row.tersingkir
-                            ? 'bg-red-950/15 print:bg-white'
-                            : 'hover:bg-slate-800/40'
-                      }`}
-                    >
-                      <td className="py-3 px-2 text-center font-mono font-black text-slate-400 print:text-black">
-                        {idx + 1}
-                      </td>
+                  {hasilDitapis.map((row, idx) => {
+                    const stCall = statusCallRoomUntuk(row.atlet_id, row.status_manual, row.matriks);
+                    const sedangGiliran = giliranPadang.semasa?.id === row.atlet_id;
+                    const dikunci =
+                      row.status_manual === 'DNS' ||
+                      row.status_manual === 'DQ' ||
+                      row.status_manual === 'DNF';
+                    const amaranTypo =
+                      row.status_manual === 'OK' && row.terbaik !== null
+                        ? semakTypoCatatan(
+                            acaraAktif?.nama_acara || 'Lompat Tinggi',
+                            'lompat_tinggi',
+                            row.terbaik.toFixed(2)
+                          )
+                        : { tahap: 'ok' as const, mesej: '' };
 
-                      <td className="py-3 px-2.5 align-top">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono text-[10px] font-black text-amber-300 print:border print:text-black">
-                            {row.no_bib || '-'}
-                          </span>
-                          {row.tersingkir && (
-                            <span className="px-1.5 py-0.5 rounded bg-red-600/80 text-white text-[9px] font-black">
-                              OUT (3x X)
-                            </span>
-                          )}
-                          {row.is_pecah_rekod && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-black">
-                              <Flame className="w-2.5 h-2.5" /> REKOD
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-black text-white print:text-black text-xs sm:text-sm mt-0.5">
-                          {row.nama_penuh}
-                        </div>
-                        <div className="text-[11px] text-slate-400 print:text-slate-700">
-                          [{row.kod_kontinjen}] {row.nama_kontinjen}
-                        </div>
-                        {row.nota_countback && (
-                          <div
-                            className={`text-[10px] font-bold mt-0.5 ${
-                              row.perlu_jump_off
-                                ? 'text-amber-300 print:text-black'
-                                : 'text-purple-300 print:text-black'
+                    return (
+                      <tr
+                        key={row.atlet_id}
+                        className={`${
+                          sedangGiliran
+                            ? 'bg-amber-500/15 print:bg-white'
+                            : row.kedudukan === 1
+                              ? 'bg-amber-500/10 print:bg-white'
+                              : dikunci
+                                ? 'bg-slate-950/60 opacity-75 print:opacity-100 print:bg-white'
+                                : row.tersingkir
+                                  ? 'bg-red-950/15 print:bg-white'
+                                  : 'hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <td className="py-3 px-2 text-center align-top">
+                          <span
+                            className={`inline-flex items-center justify-center w-7 h-7 rounded-lg font-mono font-black text-xs border print:border-slate-400 print:bg-white print:text-black ${
+                              sedangGiliran
+                                ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                : 'bg-slate-950 text-slate-300 border-slate-700'
                             }`}
                           >
-                            ↳ {row.nota_countback}
-                          </div>
-                        )}
-                      </td>
+                            {susunanAsalMap.get(row.atlet_id) ?? idx + 1}
+                          </span>
+                        </td>
 
-                      {/* Petak Ketinggian Palang (Tap O / X / - / Backspace) */}
-                      {ketinggianList.map((hStr) => {
-                        const val = row.matriks[hStr] || '';
-                        const dikunci = row.status_manual === 'DNS' || row.status_manual === 'DQ';
-                        const penuh = val.includes('O') || val.length >= 3;
-
-                        return (
-                          <td key={hStr} className="py-2 px-1.5 align-top text-center">
-                            {dikunci ? (
-                              <span className="text-[10px] font-mono text-slate-500">
-                                {row.status_manual}
+                        <td className="py-3 px-2.5 align-top">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono text-[10px] font-black text-amber-300 print:border print:text-black">
+                              {row.no_bib || '-'}
+                            </span>
+                            {sedangGiliran && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-black print:hidden">
+                                GILIRAN
                               </span>
-                            ) : (
-                              <div className="space-y-1">
-                                <div
-                                  className={`min-h-[30px] flex items-center justify-center rounded-lg border font-mono font-black text-sm tracking-[0.18em] px-1 print:border-slate-400 print:bg-white print:text-black ${
-                                    val.includes('O')
-                                      ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300'
-                                      : val.includes('XXX')
-                                        ? 'bg-red-600/25 border-red-500 text-red-300'
-                                        : val
-                                          ? 'bg-slate-950 border-slate-600 text-amber-200'
-                                          : 'bg-slate-950/60 border-slate-800 text-slate-600'
+                            )}
+                            {row.tersingkir && (
+                              <span className="px-1.5 py-0.5 rounded bg-red-600/80 text-white text-[9px] font-black">
+                                OUT (3x X)
+                              </span>
+                            )}
+                            {row.is_pecah_rekod && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-black">
+                                <Flame className="w-2.5 h-2.5" /> REKOD
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`font-black text-white print:text-black text-xs sm:text-sm mt-0.5 ${
+                              row.status_manual === 'DNS' ? 'line-through text-slate-400' : ''
+                            }`}
+                          >
+                            {row.nama_penuh}
+                          </div>
+                          <div className="text-[11px] text-slate-400 print:text-slate-700">
+                            [{row.kod_kontinjen}] {row.nama_kontinjen}
+                          </div>
+
+                          {/* Butang Pantas Bilik Panggilan (Call Room) */}
+                          <div className="flex items-center gap-1 mt-1.5 print:hidden">
+                            <span className="text-[9px] text-slate-500 mr-0.5">Call Room:</span>
+                            {(['HADIR', 'BELUM_LAPOR', 'DNS'] as StatusKehadiranCallRoom[]).map(
+                              (st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() =>
+                                    handleTukarCallRoom(row.atlet_id, row.status_manual, st)
+                                  }
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${
+                                    stCall === st
+                                      ? st === 'HADIR'
+                                        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                        : st === 'DNS'
+                                          ? 'bg-slate-600 border-slate-400 text-white'
+                                          : 'bg-yellow-500/25 border-yellow-400 text-yellow-200'
+                                      : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
                                   }`}
                                 >
-                                  {val || '·'}
-                                </div>
+                                  {st === 'BELUM_LAPOR' ? 'BELUM' : st}
+                                </button>
+                              )
+                            )}
+                          </div>
 
-                                {/* Butang Tap Pantas Hakim */}
-                                <div className="flex items-center justify-center gap-0.5 print:hidden">
-                                  <button
-                                    type="button"
-                                    disabled={penuh}
-                                    onClick={() => tekanSimbol(row.atlet_id, hStr, 'O')}
-                                    className="px-1.5 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-30 text-emerald-300 font-black text-[10px]"
-                                    title="Lepas (Cleared)"
+                          {row.nota_countback && (
+                            <div
+                              className={`text-[10px] font-bold mt-1 ${
+                                row.perlu_jump_off
+                                  ? 'text-amber-300 print:text-black'
+                                  : 'text-purple-300 print:text-black'
+                              }`}
+                            >
+                              ↳ {row.nota_countback}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Petak Ketinggian Palang (Tap O / X / - / Backspace) */}
+                        {ketinggianList.map((hStr) => {
+                          const val = row.matriks[hStr] || '';
+                          const penuh = val.includes('O') || val.length >= 3;
+
+                          return (
+                            <td key={hStr} className="py-2 px-1.5 align-top text-center">
+                              {dikunci ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-500">
+                                  <Lock className="w-2.5 h-2.5" /> {row.status_manual}
+                                </span>
+                              ) : (
+                                <div className="space-y-1">
+                                  <div
+                                    className={`min-h-[30px] flex items-center justify-center rounded-lg border font-mono font-black text-sm tracking-[0.18em] px-1 print:border-slate-400 print:bg-white print:text-black ${
+                                      val.includes('O')
+                                        ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300'
+                                        : val.includes('XXX')
+                                          ? 'bg-red-600/25 border-red-500 text-red-300'
+                                          : val
+                                            ? 'bg-slate-950 border-slate-600 text-amber-200'
+                                            : 'bg-slate-950/60 border-slate-800 text-slate-600'
+                                    }`}
                                   >
-                                    O
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={penuh}
-                                    onClick={() => tekanSimbol(row.atlet_id, hStr, 'X')}
-                                    className="px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-500 hover:text-white disabled:opacity-30 text-red-300 font-black text-[10px]"
-                                    title="Gagal (Failed)"
-                                  >
-                                    X
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={penuh}
-                                    onClick={() => tekanSimbol(row.atlet_id, hStr, '-')}
-                                    className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-400 hover:text-slate-950 disabled:opacity-30 text-slate-300 font-black text-[10px]"
-                                    title="Langkau (Pass)"
-                                  >
-                                    -
-                                  </button>
-                                  {val.length > 0 && (
+                                    {val || '·'}
+                                  </div>
+
+                                  {/* Butang Tap Pantas Hakim */}
+                                  <div className="flex items-center justify-center gap-0.5 print:hidden">
                                     <button
                                       type="button"
-                                      onClick={() => tekanSimbol(row.atlet_id, hStr, 'BACK')}
-                                      className="p-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300"
-                                      title="Padam simbol terakhir"
+                                      disabled={penuh}
+                                      onClick={() => tekanSimbol(row.atlet_id, hStr, 'O')}
+                                      className="px-1.5 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-30 text-emerald-300 font-black text-[10px]"
+                                      title="Lepas (Cleared)"
                                     >
-                                      <Delete className="w-3 h-3" />
+                                      O
                                     </button>
-                                  )}
+                                    <button
+                                      type="button"
+                                      disabled={penuh}
+                                      onClick={() => tekanSimbol(row.atlet_id, hStr, 'X')}
+                                      className="px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-500 hover:text-white disabled:opacity-30 text-red-300 font-black text-[10px]"
+                                      title="Gagal (Failed)"
+                                    >
+                                      X
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={penuh}
+                                      onClick={() => tekanSimbol(row.atlet_id, hStr, '-')}
+                                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-400 hover:text-slate-950 disabled:opacity-30 text-slate-300 font-black text-[10px]"
+                                      title="Langkau (Pass)"
+                                    >
+                                      -
+                                    </button>
+                                    {val.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => tekanSimbol(row.atlet_id, hStr, 'BACK')}
+                                        className="p-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300"
+                                        title="Padam simbol terakhir"
+                                      >
+                                        <Delete className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                            )}
-                          </td>
-                        );
-                      })}
+                              )}
+                            </td>
+                          );
+                        })}
 
-                      {/* Ketinggian Terbaik */}
-                      <td className="py-3 px-2 text-center bg-amber-500/5 print:bg-white">
-                        <div className="font-mono font-black text-sm sm:text-base text-amber-300 print:text-black">
-                          {row.terbaik !== null
-                            ? `${row.terbaik.toFixed(2)}m`
-                            : row.status_akhir !== 'OK'
-                              ? row.status_akhir
-                              : '-'}
-                        </div>
-                      </td>
+                        {/* Ketinggian Terbaik */}
+                        <td className="py-3 px-2 text-center align-top bg-amber-500/5 print:bg-white">
+                          <div className="font-mono font-black text-sm sm:text-base text-amber-300 print:text-black">
+                            {row.terbaik !== null
+                              ? `${row.terbaik.toFixed(2)}m`
+                              : row.status_akhir !== 'OK'
+                                ? row.status_akhir
+                                : '-'}
+                          </div>
+                        </td>
 
-                      {/* Ringkasan Countback (Gagal di Terbaik / Jumlah Gagal Hingga Terbaik) */}
-                      <td className="py-3 px-2 text-center font-mono text-xs text-slate-300 print:text-black">
-                        {row.terbaik !== null ? (
-                          <span>
-                            <strong>{row.gagal_pada_terbaik}X</strong> /{' '}
-                            {row.jumlah_gagal_hingga_terbaik}X
-                          </span>
-                        ) : (
-                          '-'
-                        )}
-                      </td>
+                        {/* Ringkasan Countback (Gagal di Terbaik / Jumlah Gagal Hingga Terbaik) */}
+                        <td className="py-3 px-2 text-center align-top font-mono text-xs text-slate-300 print:text-black">
+                          {row.terbaik !== null ? (
+                            <span>
+                              <strong>{row.gagal_pada_terbaik}X</strong> /{' '}
+                              {row.jumlah_gagal_hingga_terbaik}X
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
 
-                      {/* Kedudukan */}
-                      <td className="py-3 px-2 text-center">
-                        {row.kedudukan !== null ? (
-                          <span
-                            className={`inline-flex items-center justify-center w-8 h-8 rounded-full font-black text-sm ${
-                              row.kedudukan === 1
-                                ? 'bg-amber-400 text-slate-950'
-                                : row.kedudukan === 2
-                                  ? 'bg-slate-300 text-slate-950'
-                                  : row.kedudukan === 3
-                                    ? 'bg-amber-700 text-white'
-                                    : 'bg-slate-800 text-slate-200 print:text-black'
-                            }`}
-                          >
-                            {row.kedudukan}
-                          </span>
-                        ) : (
-                          <span className="text-xs font-bold text-slate-500">
-                            {row.status_akhir !== 'OK' ? row.status_akhir : '-'}
-                          </span>
-                        )}
-                      </td>
+                        {/* Kedudukan */}
+                        <td className="py-3 px-2 text-center align-top">
+                          {row.kedudukan !== null ? (
+                            <span
+                              className={`inline-flex items-center justify-center w-8 h-8 rounded-full font-black text-sm ${
+                                row.kedudukan === 1
+                                  ? 'bg-amber-400 text-slate-950'
+                                  : row.kedudukan === 2
+                                    ? 'bg-slate-300 text-slate-950'
+                                    : row.kedudukan === 3
+                                      ? 'bg-amber-700 text-white'
+                                      : 'bg-slate-800 text-slate-200 print:text-black'
+                              }`}
+                            >
+                              {row.kedudukan}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-slate-500">
+                              {row.status_akhir !== 'OK' ? row.status_akhir : '-'}
+                            </span>
+                          )}
+                        </td>
 
-                      {/* Status Manual & Padam */}
-                      <td className="py-3 px-2 text-center print:hidden">
-                        <div className="flex items-center justify-center gap-1">
-                          <select
-                            value={row.status_manual}
-                            onChange={(e) =>
-                              kemaskiniStatusManual(
-                                row.atlet_id,
-                                e.target.value as InputBarisTinggi['status_manual']
-                              )
-                            }
-                            className="px-1.5 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] font-bold"
-                          >
-                            <option value="OK">OK</option>
-                            <option value="DNS">DNS</option>
-                            <option value="DNF">DNF</option>
-                            <option value="DQ">DQ</option>
-                            <option value="NM">NM</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => handleBuangAtlet(row.atlet_id, row.nama_penuh)}
-                            className="p-1 rounded bg-slate-800 hover:bg-red-500/30 text-slate-400 hover:text-red-300"
-                            title="Buang daripada borang"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        {/* Kawalan Status WA 1-Klik + Kod DQ + Buang Atlet */}
+                        <td className="py-2.5 px-2 align-top print:hidden">
+                          <div className="flex items-start justify-between gap-1.5">
+                            <KawalanStatusWA
+                              jenis="lompat_tinggi"
+                              statusCallRoom={stCall}
+                              statusWA={row.status_manual as StatusKeputusanWA}
+                              kodDQ={kodDqMap[row.atlet_id] || ''}
+                              amaranTypo={amaranTypo}
+                              onTukarStatus={(statusBaru, kodDQBaru) =>
+                                kemaskiniStatusManual(row.atlet_id, statusBaru, kodDQBaru)
+                              }
+                              onBukaKunciDNS={() =>
+                                handleTukarCallRoom(row.atlet_id, row.status_manual, 'HADIR')
+                              }
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleBuangAtlet(row.atlet_id, row.nama_penuh)}
+                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-500/30 text-slate-400 hover:text-red-300 shrink-0"
+                              title="Buang daripada borang"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -917,11 +1268,11 @@ function HakimLompatTinggiContent() {
           <div className="hidden print:grid grid-cols-3 gap-8 p-6 border-t-2 border-slate-900 text-xs mt-4">
             <div className="space-y-10">
               <div className="font-bold">Ketua Hakim Lompat Tinggi:</div>
-              <div className="border-t border-slate-900 pt-1">Nama, Tandatangan & Masa</div>
+              <div className="border-t border-slate-900 pt-1">Nama, Tandatangan &amp; Masa</div>
             </div>
             <div className="space-y-10">
               <div className="font-bold">Referi Acara Padang:</div>
-              <div className="border-t border-slate-900 pt-1">Nama, Tandatangan & Masa</div>
+              <div className="border-t border-slate-900 pt-1">Nama, Tandatangan &amp; Masa</div>
             </div>
             <div className="space-y-10">
               <div className="font-bold">Disahkan Oleh (Urus Setia / Statistik):</div>
@@ -993,6 +1344,17 @@ function HakimLompatTinggiContent() {
           </span>
         </footer>
       </main>
+
+      {/* MODAL SEMAKAN PRA-SIMPAN SEBELUM TAMATKAN ACARA */}
+      <ModalSemakPenghakiman
+        buka={bukaModalSemak}
+        namaAcara={namaAcaraPenuh}
+        jenis="lompat_tinggi"
+        senarai={senaraiModalSemak}
+        sedangSimpan={sedangProses}
+        onTutup={() => setBukaModalSemak(false)}
+        onSahkanHantar={() => handleSimpan(true)}
+      />
     </div>
   );
 }

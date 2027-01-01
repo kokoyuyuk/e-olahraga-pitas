@@ -156,14 +156,18 @@ export function kesanGiliranAktifPadang<T extends CalonGiliranPadang>(
     return { semasa: null, seterusnya: null, indeksSebenar: -1 };
   }
 
-  const pos = layak.findIndex((item) => item.indeks >= indeksSasaran);
+  // Utamakan atlet berstatus HADIR dahulu; jika belum ada yang ditanda HADIR, guna senarai layak
+  const hadirSahaja = layak.filter(({ atlet }) => atlet.status_call_room === 'HADIR');
+  const kumpulanAktif = hadirSahaja.length > 0 ? hadirSahaja : layak;
+
+  const pos = kumpulanAktif.findIndex((item) => item.indeks >= indeksSasaran);
   const posAktif = pos >= 0 ? pos : 0;
-  const posSeterusnya = layak.length > 1 ? (posAktif + 1) % layak.length : -1;
+  const posSeterusnya = kumpulanAktif.length > 1 ? (posAktif + 1) % kumpulanAktif.length : -1;
 
   return {
-    semasa: layak[posAktif].atlet,
-    seterusnya: posSeterusnya >= 0 ? layak[posSeterusnya].atlet : null,
-    indeksSebenar: layak[posAktif].indeks,
+    semasa: kumpulanAktif[posAktif].atlet,
+    seterusnya: posSeterusnya >= 0 ? kumpulanAktif[posSeterusnya].atlet : null,
+    indeksSebenar: kumpulanAktif[posAktif].indeks,
   };
 }
 

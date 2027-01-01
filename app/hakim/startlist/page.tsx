@@ -12,11 +12,14 @@ import {
   Upload,
   Lock,
   Home,
+  Flame,
 } from 'lucide-react';
 import LogoMssdPitas from '@/components/LogoMssdPitas';
 import PanelStartListHakim, { PenapisStartList } from '@/components/PanelStartListHakim';
 import KawalanStatusWA from '@/components/KawalanStatusWA';
 import ModalSemakPenghakiman from '@/components/ModalSemakPenghakiman';
+import BarRujukanTeknikalFasaB from '@/components/BarRujukanTeknikalFasaB';
+import BorangHakimCetakA4 from '@/components/BorangHakimCetakA4';
 import {
   ItemSemakPenghakiman,
   JenisAcaraHakim,
@@ -25,6 +28,11 @@ import {
   kesanGiliranAktifPadang,
   semakTypoCatatan,
 } from '@/lib/penghakimanFasaA';
+import {
+  MetaTeknikalFasaB,
+  isAcaraKenaAngin,
+  semakPecahRekod,
+} from '@/lib/penghakimanFasaB';
 
 interface RingkasanAcara {
   kod_acara: string;
@@ -49,6 +57,15 @@ interface RekodPesertaFasaA {
   catatan: string;
 }
 
+const META_KOSONG: MetaTeknikalFasaB = {
+  rekod_nilai: '',
+  rekod_pemegang: '',
+  bacaan_angin: '',
+  nama_ketua_hakim: '',
+  nama_refri: '',
+  lokasi_sektor: '',
+};
+
 function KonsolStartListHakimContent() {
   const searchParams = useSearchParams();
   const kod = searchParams.get('kod') || 'demo-pitas';
@@ -56,15 +73,17 @@ function KonsolStartListHakimContent() {
   const [senaraiAcara, setSenaraiAcara] = useState<RingkasanAcara[]>([]);
   const [kodAcaraAktif, setKodAcaraAktif] = useState('');
   const [peserta, setPeserta] = useState<RekodPesertaFasaA[]>([]);
+  const [metaTeknikal, setMetaTeknikal] = useState<MetaTeknikalFasaB>(META_KOSONG);
   const [loading, setLoading] = useState(true);
   const [sedangSimpan, setSedangSimpan] = useState(false);
+  const [sedangSimpanMeta, setSedangSimpanMeta] = useState(false);
 
   const [penapis, setPenapis] = useState<PenapisStartList>('SEMUA');
   const [indeksGiliran, setIndeksGiliran] = useState(0);
   const [bukaModalSemak, setBukaModalSemak] = useState(false);
+  const [modCetakA4, setModCetakA4] = useState<'kosong' | 'rasmi' | null>(null);
   const [notis, setNotis] = useState<{ ok: boolean; teks: string } | null>(null);
 
-  // Panel Import Start List Pantas
   const [paparImport, setPaparImport] = useState(false);
   const [namaAcaraBaru, setNamaAcaraBaru] = useState('');
   const [jenisAcaraBaru, setJenisAcaraBaru] = useState<JenisAcaraHakim>('balapan');
@@ -84,6 +103,7 @@ function KonsolStartListHakimContent() {
           setSenaraiAcara(json.senarai_acara || []);
           setKodAcaraAktif(json.kod_acara_aktif || '');
           setPeserta(json.peserta || []);
+          setMetaTeknikal({ ...META_KOSONG, ...(json.meta_teknikal || {}) });
           setIndeksGiliran(0);
           setPenapis('SEMUA');
         }
@@ -104,18 +124,37 @@ function KonsolStartListHakimContent() {
   );
 
   const jenisAktif: JenisAcaraHakim = acaraAktif?.jenis_acara || 'balapan';
-  const namaAcaraAktif = acaraAktif?.nama_acara || 'Borang Penghakiman Fasa A';
+  const namaAcaraAktif = acaraAktif?.nama_acara || 'Borang Penghakiman Rasmi';
+  const kenaAnginAktif = useMemo(
+    () => isAcaraKenaAngin(namaAcaraAktif, jenisAktif),
+    [namaAcaraAktif, jenisAktif]
+  );
 
-  // Pengiraan amaran typo bagi setiap atlet secara masa nyata
+  // Semakan Typo + Semakan Pecah Rekod Masa Nyata bagi setiap atlet
   const pesertaDenganSemakan = useMemo(() => {
     return peserta.map((p) => {
       const amaran =
         p.status_wa === 'OK'
           ? semakTypoCatatan(namaAcaraAktif, jenisAktif, p.catatan)
           : { tahap: 'ok' as const, mesej: '' };
-      return { ...p, amaran };
+      const rekod =
+        p.status_wa === 'OK' && amaran.tahap === 'ok'
+          ? semakPecahRekod(
+              jenisAktif,
+              p.catatan,
+              metaTeknikal.rekod_nilai,
+              metaTeknikal.bacaan_angin,
+              kenaAnginAktif
+            )
+          : { melepasi: false, sahRekod: false, label: '' };
+      return { ...p, amaran, rekod };
     });
-  }, [peserta, namaAcaraAktif, jenisAktif]);
+  }, [peserta, namaAcaraAktif, jenisAktif, metaTeknikal, kenaAnginAktif]);
+
+  const bilPecahRekod = useMemo(
+    () => pesertaDenganSemakan.filter((p) => p.rekod.melepasi).length,
+    [pesertaDenganSemakan]
+  );
 
   const ringkasanStartList = useMemo(
     () =>
@@ -183,6 +222,31 @@ function KonsolStartListHakimContent() {
     }
   };
 
+  const handleSimpanMetaSahaja = async () => {
+    if (!kodAcaraAktif) return;
+    setSedangSimpanMeta(true);
+    setNotis(null);
+    try {
+      const res = await fetch('/api/hakim/fasa-a', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kod,
+          action: 'simpan_meta',
+          kod_acara: kodAcaraAktif,
+          meta_teknikal: metaTeknikal,
+        }),
+      });
+      const json = await res.json();
+      setNotis({
+        ok: res.ok,
+        teks: res.ok ? json.mesej : json.error || 'Gagal menyimpan meta teknikal.',
+      });
+    } finally {
+      setSedangSimpanMeta(false);
+    }
+  };
+
   const handleSimpanKeNeon = async () => {
     setSedangSimpan(true);
     setNotis(null);
@@ -193,6 +257,8 @@ function KonsolStartListHakimContent() {
         body: JSON.stringify({
           kod,
           action: 'simpan_semua',
+          kod_acara: kodAcaraAktif,
+          meta_teknikal: metaTeknikal,
           peserta,
         }),
       });
@@ -240,13 +306,13 @@ function KonsolStartListHakimContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-24">
-      {/* Header Rasmi Penghakiman Fasa A */}
-      <header className="bg-gradient-to-r from-slate-900 via-[#0B1F3A] to-slate-900 border-b border-amber-500/30 px-4 py-5">
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-24 print:bg-white print:pb-0">
+      {/* Header Rasmi Penghakiman Fasa A + B */}
+      <header className="bg-gradient-to-r from-slate-900 via-[#0B1F3A] to-slate-900 border-b border-amber-500/30 px-4 py-5 print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 text-amber-400 text-xs font-extrabold uppercase tracking-wider">
-              <ClipboardList className="w-4 h-4" /> Borang Penghakiman Fasa A • Start List &amp; Status WA
+              <ClipboardList className="w-4 h-4" /> Borang Penghakiman Rasmi • Fasa A &amp; B
             </div>
             <div className="flex flex-wrap items-center gap-3 mt-1.5">
               <LogoMssdPitas saiz="sm" kod={kod} />
@@ -281,7 +347,7 @@ function KonsolStartListHakimContent() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 mt-5 space-y-5">
+      <main className="max-w-6xl mx-auto px-4 mt-5 space-y-5 print:hidden">
         {notis && (
           <div
             className={`rounded-xl px-4 py-3 text-xs sm:text-sm font-bold flex items-center gap-2 border ${
@@ -311,13 +377,13 @@ function KonsolStartListHakimContent() {
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">
-                  Nama Acara &amp; Kategori
+                  Nama Acara &amp; Kategori (cth: Lontar Peluru L18 Akhir)
                 </label>
                 <input
                   type="text"
                   value={namaAcaraBaru}
                   onChange={(e) => setNamaAcaraBaru(e.target.value)}
-                  placeholder="cth: 200m Perempuan 15 (Akhir)"
+                  placeholder="cth: Lontar Peluru Lelaki 18 (Akhir)"
                   className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
                   required
                 />
@@ -407,6 +473,42 @@ function KonsolStartListHakimContent() {
           </button>
         </section>
 
+        {/* BAR RUJUKAN TEKNIKAL FASA B (Alatan MSSM + Rekod + Angin + Cetak A4) */}
+        <BarRujukanTeknikalFasaB
+          namaAcara={namaAcaraAktif}
+          jenis={jenisAktif}
+          meta={metaTeknikal}
+          bilPecahRekod={bilPecahRekod}
+          sedangSimpanMeta={sedangSimpanMeta}
+          onUbahMeta={(perubahan) => setMetaTeknikal((prev) => ({ ...prev, ...perubahan }))}
+          onSimpanMeta={handleSimpanMetaSahaja}
+          onBukaCetak={(mod) => setModCetakA4(mod)}
+        />
+
+        {/* Pintasan Terus ke Borang Percubaan Penuh Acara Padang */}
+        {jenisAktif !== 'balapan' && (
+          <div className="rounded-2xl bg-cyan-950/40 border border-cyan-400/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-black uppercase text-cyan-300">
+                {jenisAktif === 'lompat_tinggi'
+                  ? 'Acara Lompat Tinggi — Gunakan Matriks Ketinggian Palang (O / X / -)'
+                  : 'Acara Padang Jarak / Balingan — Gunakan Grid 6 Percubaan (P1–P6)'}
+              </div>
+              <p className="text-[11px] text-slate-300">
+                Jadual di bawah adalah untuk semakan Start List, kehadiran Bilik Panggilan, dan catatan akhir. Untuk merekod setiap lompatan atau balingan di padang, buka panel rasmi:
+              </p>
+            </div>
+            <Link
+              href={jenisAktif === 'lompat_tinggi' ? '/hakim/lompat-tinggi' : '/hakim/padang-jarak'}
+              className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs shrink-0"
+            >
+              {jenisAktif === 'lompat_tinggi'
+                ? 'Buka Matriks Lompat Tinggi (O/X/-) ->'
+                : 'Buka Grid P1-P6 Padang Jarak ->'}
+            </Link>
+          </div>
+        )}
+
         {/* Panel Start List Fasa A + Giliran Semasa Padang */}
         <PanelStartListHakim
           senarai={ringkasanStartList}
@@ -439,8 +541,8 @@ function KonsolStartListHakimContent() {
                     {jenisAktif === 'balapan' ? 'Lorong' : 'Giliran'}
                   </th>
                   <th className="px-3.5 py-3">Atlet &amp; Kontinjen</th>
-                  <th className="px-3.5 py-3 w-44">
-                    {jenisAktif === 'balapan' ? 'Masa (s / m:ss.xx)' : 'Jarak / Tinggi (m)'}
+                  <th className="px-3.5 py-3 w-48">
+                    {jenisAktif === 'balapan' ? 'Masa (s / m:ss.xx)' : 'Catatan Terbaik (m)'}
                   </th>
                   <th className="px-3.5 py-3">Status Bilik Panggilan &amp; WA (1-Klik)</th>
                 </tr>
@@ -454,14 +556,15 @@ function KonsolStartListHakimContent() {
                     <tr
                       key={p.id}
                       className={`transition ${
-                        sedangGiliran
+                        p.rekod.melepasi
+                          ? 'bg-red-950/25'
+                          : sedangGiliran
                           ? 'bg-amber-500/10'
                           : dikunci
                           ? 'bg-slate-950/60 opacity-75'
                           : 'hover:bg-slate-800/40'
                       }`}
                     >
-                      {/* Lorong / Giliran */}
                       <td className="px-3.5 py-3 text-center">
                         <span
                           className={`inline-flex items-center justify-center w-9 h-9 rounded-xl font-mono font-black text-sm border ${
@@ -474,7 +577,6 @@ function KonsolStartListHakimContent() {
                         </span>
                       </td>
 
-                      {/* Identiti Atlet Penuh */}
                       <td className="px-3.5 py-3">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="px-2 py-0.5 rounded-md bg-blue-950 border border-blue-500/40 text-amber-300 font-mono text-xs font-black">
@@ -484,7 +586,6 @@ function KonsolStartListHakimContent() {
                         </div>
                         <div className="text-xs font-bold text-slate-400 mt-0.5">{p.kontinjen}</div>
 
-                        {/* Kawalan Pantas Status Bilik Panggilan */}
                         <div className="flex items-center gap-1 mt-1.5">
                           <span className="text-[10px] text-slate-500 mr-1">Call Room:</span>
                           {(['HADIR', 'BELUM_LAPOR', 'DNS'] as StatusKehadiranCallRoom[]).map(
@@ -510,8 +611,7 @@ function KonsolStartListHakimContent() {
                         </div>
                       </td>
 
-                      {/* Input Masa / Jarak dengan Kunci Automatik DNS */}
-                      <td className="px-3.5 py-3">
+                      <td className="px-3.5 py-3 space-y-1.5">
                         <div className="relative">
                           <input
                             type="text"
@@ -527,6 +627,8 @@ function KonsolStartListHakimContent() {
                                 ? 'bg-red-950/40 border-red-500 text-red-200'
                                 : p.amaran.tahap === 'amaran'
                                 ? 'bg-amber-950/40 border-amber-400 text-amber-200'
+                                : p.rekod.melepasi
+                                ? 'bg-red-950/50 border-red-400 text-amber-200'
                                 : 'bg-slate-950 border-slate-700 text-white focus:border-emerald-400'
                             }`}
                           />
@@ -534,9 +636,20 @@ function KonsolStartListHakimContent() {
                             <Lock className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
                           )}
                         </div>
+
+                        {p.rekod.melepasi && (
+                          <div
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                              p.rekod.sahRekod
+                                ? 'bg-red-600 text-white'
+                                : 'bg-amber-500/20 border border-amber-400 text-amber-200'
+                            }`}
+                          >
+                            <Flame className="w-3 h-3 shrink-0" /> {p.rekod.label}
+                          </div>
+                        )}
                       </td>
 
-                      {/* Kawalan Status WA 1-Klik + Kod Peraturan DQ + Amaran Typo */}
                       <td className="px-3.5 py-3">
                         <KawalanStatusWA
                           jenis={jenisAktif}
@@ -568,7 +681,7 @@ function KonsolStartListHakimContent() {
         )}
       </main>
 
-      {/* Modal Semakan Pra-Simpan */}
+      {/* Modal Semakan Pra-Simpan (Fasa A) */}
       <ModalSemakPenghakiman
         buka={bukaModalSemak}
         namaAcara={namaAcaraAktif}
@@ -577,6 +690,20 @@ function KonsolStartListHakimContent() {
         sedangSimpan={sedangSimpan}
         onTutup={() => setBukaModalSemak(false)}
         onSahkanHantar={handleSimpanKeNeon}
+      />
+
+      {/* Modal Cetakan Borang Hakim A4 Rasmi (Fasa B) */}
+      <BorangHakimCetakA4
+        buka={modCetakA4 !== null}
+        mod={modCetakA4 || 'kosong'}
+        kodKejohanan={kod}
+        kodAcara={kodAcaraAktif}
+        namaAcara={namaAcaraAktif}
+        jenis={jenisAktif}
+        meta={metaTeknikal}
+        peserta={peserta}
+        onTukarMod={(modBaru) => setModCetakA4(modBaru)}
+        onTutup={() => setModCetakA4(null)}
       />
     </div>
   );
@@ -587,7 +714,7 @@ export default function StartListHakimPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center text-sm">
-          Memuatkan Borang Penghakiman Fasa A...
+          Memuatkan Borang Penghakiman Rasmi (Fasa A &amp; B)...
         </div>
       }
     >
