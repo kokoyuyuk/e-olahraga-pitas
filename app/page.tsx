@@ -220,7 +220,8 @@ export default function LobiUtamaPage() {
           href: '/admin/jenama',
           icon: Trophy,
           warna: 'from-cyan-500/20 to-slate-900 border-cyan-400/40 text-cyan-300',
-          lencana: 'WHITE-LABEL',,
+          lencana: 'WHITE-LABEL',
+        },
         {
           tajuk: 'Kawalan SOS, Aduan & Resit',
           perihalan: 'Pantau siren SOS, keputusan Juri Rayuan & jana Resit Rasmi Pertaruhan A4.',
