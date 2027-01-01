@@ -43,6 +43,7 @@ const PAUTAN_PANTAS = [
   { label: 'Admin Penaja TV', href: '/admin/penaja', icon: Handshake, kumpulan: 'Admin' },
   { label: 'Admin e-Sijil', href: '/admin/sijil', icon: Award, kumpulan: 'Admin' },
   { label: 'Bucket Jenama/Logo', href: '/admin/jenama', icon: Settings, kumpulan: 'Admin' },
+  { label: 'Hakim Start List (Fasa A)', href: '/hakim/startlist', icon: Award, kumpulan: 'Hakim' },
   { label: 'Admin SOS & Resit', href: '/admin/aduan', icon: ShieldAlert, kumpulan: 'Admin' },
   { label: 'Admin Pegawai', href: '/admin/pegawai', icon: Users, kumpulan: 'Admin' },
   { label: 'Admin KOR', href: '/admin/kor', icon: Shield, kumpulan: 'Admin' },
