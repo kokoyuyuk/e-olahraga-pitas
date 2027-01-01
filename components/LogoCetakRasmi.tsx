@@ -36,8 +36,11 @@ export default function LogoCetakRasmi({
 
   const srcAkhir = logoUrl || sumberDinamik || '/logo-mssd-pitas.png';
   const saiz = varian === 'sijil' ? 'h-24 sm:h-28 w-auto' : 'h-16 sm:h-20 w-auto';
+  const adaLogoKhas = Boolean(logoUrl || sumberDinamik);
   const bingkai = latarGelap
-    ? 'bg-white rounded-xl px-2.5 py-1.5 border border-amber-400/70'
+    ? adaLogoKhas
+      ? 'bg-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.28)]'
+      : 'bg-white rounded-xl px-2.5 py-1.5 border border-amber-400/70'
     : 'bg-transparent';
 
   return (

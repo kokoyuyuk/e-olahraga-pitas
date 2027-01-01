@@ -58,6 +58,8 @@ function AdminJenamaContent() {
   const [warnaTeks, setWarnaTeks] = useState<'gelap' | 'cerah'>('gelap');
   const [sembunyiLogo, setSembunyiLogo] = useState(false);
   const [modPratonton, setModPratonton] = useState<'jimat' | 'eksekutif'>('jimat');
+  const [autoLutsinarLogo, setAutoLutsinarLogo] = useState(true);
+  const [autoLutsinarTtd, setAutoLutsinarTtd] = useState(true);
 
   const [sedangProses, setSedangProses] = useState(false);
   const [notis, setNotis] = useState<{ ok: boolean; teks: string } | null>(null);
@@ -103,7 +105,8 @@ function AdminJenamaContent() {
 
     setNotis(null);
     try {
-      const hasil = await kompresFailImej(fail, jenis);
+      const autoLutsinar = jenis === 'logo' ? autoLutsinarLogo : jenis === 'tandatangan' ? autoLutsinarTtd : false;
+      const hasil = await kompresFailImej(fail, jenis, { autoLutsinar });
       if (jenis === 'logo') setLogoUrl(hasil.dataUrl);
       if (jenis === 'tandatangan') setTandatanganUrl(hasil.dataUrl);
       if (jenis === 'templat') setTemplatUrl(hasil.dataUrl);
@@ -284,7 +287,7 @@ function AdminJenamaContent() {
                 Bantahan secara automatik.
               </p>
 
-              <div className="h-36 rounded-xl bg-white border-2 border-dashed border-slate-600 flex items-center justify-center p-3 overflow-hidden">
+              <div className="h-36 rounded-xl border-2 border-dashed border-slate-600 flex items-center justify-center p-3 overflow-hidden" style={{ backgroundImage: 'repeating-conic-gradient(#cbd5e1 0% 25%, #f8fafc 0% 50%)', backgroundSize: '16px 16px' }}>
                 <img
                   src={logoUrl || '/logo-mssd-pitas.png'}
                   alt="Pratonton Logo"
@@ -332,7 +335,7 @@ function AdminJenamaContent() {
                 terus di atas nama <strong>{dataKj?.nama_penandatangan || 'Penandatangan'}</strong>.
               </p>
 
-              <div className="h-36 rounded-xl bg-slate-100 border-2 border-dashed border-slate-600 flex flex-col items-center justify-center p-3 overflow-hidden">
+              <div className="h-36 rounded-xl border-2 border-dashed border-slate-600 flex flex-col items-center justify-center p-3 overflow-hidden" style={{ backgroundImage: 'repeating-conic-gradient(#cbd5e1 0% 25%, #f8fafc 0% 50%)', backgroundSize: '16px 16px' }}>
                 {tandatanganUrl ? (
                   <img
                     src={tandatanganUrl}

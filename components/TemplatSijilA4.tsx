@@ -384,7 +384,7 @@ export default function TemplatSijilA4({
                     <img
                       src={tandatanganUrl}
                       alt="Tandatangan Digital Rasmi"
-                      className="max-h-16 max-w-[200px] w-auto object-contain"
+                      className={`max-h-16 max-w-[200px] w-auto object-contain ${teksCerah ? 'brightness-0 invert opacity-95' : ''}`}
                     />
                   ) : (
                     <Award
